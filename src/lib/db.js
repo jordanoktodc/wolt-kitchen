@@ -63,12 +63,6 @@ export async function linkIngredient(itemKey, productId) {
   const { error } = await q; fail(error);
 }
 
-/* ---------------- reference ---------------- */
-export async function loadReference() {
-  const { data, error } = await supabase.from('reference_notes').select('*').order('sort');
-  fail(error); return { sections: data.map((r) => ({ title: r.title, text: r.body })) };
-}
-
 /* ---------------- people ---------------- */
 export async function loadProfiles() {
   const { data, error } = await supabase.from('profiles').select('*').order('full_name');

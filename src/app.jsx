@@ -5,7 +5,7 @@ import { fmtIng, baseQty, family, weighIng, itemKey, allergenHits, UNITS } from 
 import { Products, GroceryTab } from './products.jsx';
 import { QtyInput, scaleSummary } from './scale.jsx';
 import { readInput, importRecipe, importEvent } from './lib/importDoc.js';
-import { supabase, AUTH_LINK_TYPE, loadRecipes, saveRecipe, deleteRecipe, loadReference, loadEventList, loadEvent, syncEvent, createEvent, deleteEvent, markImported, download, loadProfiles, setRole, loadProducts, loadProductLinks } from './lib/db.js';
+import { supabase, AUTH_LINK_TYPE, loadRecipes, saveRecipe, deleteRecipe, loadEventList, loadEvent, syncEvent, createEvent, deleteEvent, markImported, download, loadProfiles, setRole, loadProducts, loadProductLinks } from './lib/db.js';
 
 const CATS = ['Protein', 'Starch', 'Vegetable', 'Salad', 'Soup', 'Sauce & dressing', 'Bread', 'Other'];
 const TAGS = [
@@ -25,13 +25,12 @@ const tagLine = (tags = {}) => TAGS.filter((t) => tags[t.k]).map((t) => t.label)
 
 /* ---------- data layer ---------- */
 function useStore(session) {
-  const [state, setState] = useState({ status: 'loading', recipes: [], events: [], reference: null, profile: null, products: [], links: {} });
-  const refresh = useCallback(async (what = ['recipes', 'events', 'reference', 'profile', 'products', 'links']) => {
+  const [state, setState] = useState({ status: 'loading', recipes: [], events: [], profile: null, products: [], links: {} });
+  const refresh = useCallback(async (what = ['recipes', 'events', 'profile', 'products', 'links']) => {
     try {
       const patch = {};
       if (what.includes('recipes')) patch.recipes = await loadRecipes();
       if (what.includes('events')) patch.events = await loadEventList();
-      if (what.includes('reference')) patch.reference = await loadReference();
       if (what.includes('products')) patch.products = await loadProducts().catch(() => []);
       if (what.includes('links')) patch.links = await loadProductLinks().catch(() => ({}));
       if (what.includes('profile')) {
@@ -491,12 +490,6 @@ function EventDetail({ ev, store, back, setMsg }) {
   </section>;
 }
 
-/* ---------- reference ---------- */
-function Reference({ reference }) {
-  if (!reference) return <Empty title="No reference notes yet">Quantity rules of thumb will appear here.</Empty>;
-  return <section className="reference">{(reference.sections || []).map((s) => <div key={s.title} className="ref-block"><h3>{s.title}</h3><pre>{s.text}</pre></div>)}</section>;
-}
-
 /* ---------- shell ---------- */
 /* ---------- people (organizers) ---------- */
 function People({ store, setMsg }) {
@@ -612,13 +605,12 @@ function Signed({ session }) {
   const parts = loc.pathname.split('/').filter(Boolean);
   const section = parts[0] || 'events';
   const detail = parts.length > 1;
-  const TITLES = { events: 'Events', recipes: 'Recipes', products: 'Products', quantities: 'Quantities', people: 'People' };
+  const TITLES = { events: 'Events', recipes: 'Recipes', products: 'Products', people: 'People' };
   const title = detail ? (section === 'events' ? 'Event' : 'Recipe') : (TITLES[section] || 'WOLT Kitchen');
   const items = [
     ['/events', 'Events', 'ti-calendar-event'],
     ['/recipes', 'Recipes', 'ti-chef-hat'],
     ['/products', 'Products', 'ti-shopping-cart'],
-    ['/quantities', 'Quantities', 'ti-scale'],
   ];
   const first = (store.profile?.full_name || store.profile?.email || '').split(/[ @]/)[0];
   return <div className="app">
@@ -663,7 +655,6 @@ function Signed({ session }) {
         <Route path="/recipes" element={<RecipeList recipes={store.recipes} open={(id) => nav('/recipes/' + id)} organizer={store.organizer} onNew={() => nav('/recipes/new', { state: { draft: BLANK_RECIPE } })} onImport={() => setImporting('recipe')} />} />
         <Route path="/recipes/:id" element={<RecipeRoute store={store} setMsg={setMsg} />} />
         <Route path="/products" element={<Products store={store} setMsg={setMsg} />} />
-        <Route path="/quantities" element={<Reference reference={store.reference} />} />
         <Route path="/people" element={<People store={store} setMsg={setMsg} />} />
         <Route path="*" element={<Navigate to="/events" replace />} />
       </Routes></ErrorBoundary>}

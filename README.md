@@ -26,7 +26,9 @@ VITE_SUPABASE_ANON_KEY=<publishable key from Supabase → Project Settings → A
    re-run: rows are matched by id and updated.
 3. `supabase/002_products.sql` — Products (pack sizes, item numbers, prices) and which ingredient each
    covers; the grocery list rounds up to whole packs from these.
-4. `supabase/make_seed.py` rebuilds the seed files from a prototype export, if ever needed.
+4. `supabase/003_oven_program.sql`, `004_scale_by_pan_kg.sql` — oven program per recipe; pans per batch and kg scaling.
+5. `supabase/005_drop_reference_notes.sql` — removes the old Quantities notes table (001 and the seed still create and fill it; this drops it).
+6. `supabase/make_seed.py` rebuilds the seed files from a prototype export, if ever needed.
 
 Roles (`profiles.role`):
 

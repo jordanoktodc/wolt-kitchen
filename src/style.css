@@ -149,7 +149,7 @@ table.edit input, table.edit select { min-height: 36px; }
 .x { background: none; border: 0; font-size: 1.3rem; line-height: 1; color: var(--muted); cursor: pointer; padding: 4px 8px; border-radius: 6px; }
 .x:hover { color: var(--danger); background: var(--sunk); }
 
-.doc pre, .reference pre { white-space: pre-wrap; font: .9rem/1.55 var(--font-body); background: var(--surface); border: 0.5px solid var(--line); border-radius: 12px; padding: 16px; margin: 10px 0 0; overflow-wrap: anywhere; }
+.doc pre { white-space: pre-wrap; font: .9rem/1.55 var(--font-body); background: var(--surface); border: 0.5px solid var(--line); border-radius: 12px; padding: 16px; margin: 10px 0 0; overflow-wrap: anywhere; }
 
 .tabs { display: flex; gap: 2px; background: var(--sunk); border: 0.5px solid var(--line); border-radius: var(--radius); padding: 3px; overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
@@ -192,7 +192,6 @@ tr.done .g-name, tr.done .qty { text-decoration: line-through; color: var(--mute
 .la { font-size: .7rem; color: var(--amber); text-transform: uppercase; letter-spacing: .1em; }
 .lx { position: absolute; top: 6px; right: 8px; font-family: var(--font-data); font-size: .75rem; color: var(--muted); }
 
-.ref-block { display: flex; flex-direction: column; }
 .danger { margin-top: 30px; padding-top: 14px; border-top: 0.5px solid var(--line); color: var(--muted); }
 
 .toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); opacity: 0; transition: opacity .2s, transform .2s;
