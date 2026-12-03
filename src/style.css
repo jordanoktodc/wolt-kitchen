@@ -357,3 +357,10 @@ li.done .g-name, li.done .g-buy { text-decoration: line-through; color: var(--mu
 .blk-p { font-size: .68rem; color: var(--accent); line-height: 1.2; overflow: hidden; }
 .program { margin: 0; font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
 .program i { color: var(--hl); }
+.qty-in { display: inline-flex; gap: 6px; align-items: center; min-width: 0; }
+.qty-in input { width: 84px; height: 34px; min-height: 34px; padding: 0 8px; }
+.qty-in select { width: auto; max-width: 170px; height: 34px; min-height: 34px; }
+.qty-ro { white-space: nowrap; }
+.dish-top { flex-wrap: wrap; }
+.dish-top .dish-name { flex: 1 1 160px; }
+.scale-sum { margin-top: -4px; }

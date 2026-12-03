@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Routes, Route, useNavigate, useParams, useLocation, Navigate } from 'react-router-dom';
 import { PrepDays, OvenSchedule, SafetyLog, daySheetHtml, safetyText } from './phase2.jsx';
-import { fmtIng, baseQty, family, itemKey, allergenHits, UNITS } from './units.js';
+import { fmtIng, baseQty, family, weighIng, itemKey, allergenHits, UNITS } from './units.js';
 import { Products, GroceryTab } from './products.jsx';
+import { QtyInput, scaleSummary } from './scale.jsx';
 import { readInput, importRecipe, importEvent } from './lib/importDoc.js';
 import { supabase, AUTH_LINK_TYPE, loadRecipes, saveRecipe, deleteRecipe, loadReference, loadEventList, loadEvent, syncEvent, createEvent, deleteEvent, markImported, download, loadProfiles, setRole, loadProducts, loadProductLinks } from './lib/db.js';
 
@@ -195,7 +196,8 @@ function RecipeList({ recipes, open, organizer, onNew, onImport }) {
 }
 
 function RecipeDetail({ recipe, store, back, setMsg, isNew = false, onCreated }) {
-  const [mult, setMult] = useState(1);
+  const [scale, setScale] = useState({ batches: 1, mode: 'batch' });
+  const mult = scale.batches;
   const [confirmDel, setConfirmDel] = useState(false);
   const [edit, setEdit] = useState(isNew);
   const [draft, setDraft] = useState(recipe);
@@ -234,6 +236,17 @@ function RecipeDetail({ recipe, store, back, setMsg, isNew = false, onCreated })
       <label className="fact"><span>Servings per batch</span>
         {edit ? <input id="r-serv" type="number" min="0" inputMode="numeric" value={draft.servingsPerBatch ?? ''} onChange={(e) => set({ servingsPerBatch: e.target.value === '' ? null : Number(e.target.value) })} /> : <b>{r.servingsPerBatch || 'Not set'}</b>}
       </label>
+      <label className="fact"><span>Pans per batch</span>
+        {edit ? <div className="pair"><input id="r-pans" type="number" min="0" step="any" inputMode="decimal" value={draft.pansPerBatch ?? ''} placeholder="e.g. 1" onChange={(e) => set({ pansPerBatch: e.target.value === '' ? null : Number(e.target.value) })} /><input id="r-panl" aria-label="Pan type" value={draft.panLabel || ''} placeholder="steam pan" onChange={(e) => set({ panLabel: e.target.value })} /></div>
+          : <b>{r.pansPerBatch ? `${r.pansPerBatch} ${r.panLabel || 'pan'}` : 'Not set'}</b>}
+      </label>
+      <label className="fact wide"><span>Weighed by (for kg)</span>
+        {edit ? <select id="r-key" value={weighIng(draft)?.index ?? ''} onChange={(e) => set({ keyIngredient: e.target.value === '' ? null : Number(e.target.value) })}>
+            {!weighIng(draft) && <option value="">No ingredient measured by weight</option>}
+            {(draft.ingredients || []).map((i, n) => (baseQty(i) != null && family(i.unit) === 'wt') ? <option key={n} value={n}>{i.item} ({Math.round(baseQty(i) / 10) / 100} kg per batch)</option> : null)}
+          </select>
+          : <b>{weighIng(r) ? `${weighIng(r).ing.item} · ${Math.round(weighIng(r).kg * 100) / 100} kg per batch` : 'No ingredient by weight'}</b>}
+      </label>
       <label className="fact wide"><span>Oven program</span>
         {edit ? <input id="r-prog" value={draft.ovenProgram || ''} placeholder="e.g. Poultry › Roast, probe 170°F" onChange={(e) => set({ ovenProgram: e.target.value })} /> : <b>{r.ovenProgram || 'Not set'}</b>}
       </label>
@@ -249,11 +262,11 @@ function RecipeDetail({ recipe, store, back, setMsg, isNew = false, onCreated })
 
     <div className="ing-head">
       <h3>Ingredients</h3>
-      {!edit && <div className="scaler"><span>Batches</span>
-        {[0.5, 1, 2, 5, 10].map((m) => <Chip key={m} on={mult === m} onClick={() => setMult(m)}>{m === 0.5 ? '½' : m}×</Chip>)}
-        <input id="r-mult" type="number" min="0" step="0.5" aria-label="Custom batches" value={mult} onChange={(e) => setMult(Number(e.target.value) || 0)} />
+      {!edit && <div className="scaler"><span>Make</span>
+        <QtyInput id="r-mult" recipe={r} batches={scale.batches} mode={scale.mode} onChange={(batches, mode) => setScale({ batches, mode })} />
       </div>}
     </div>
+    {!edit && <p className="muted hint scale-sum">{scaleSummary(r, scale.batches)}</p>}
     {edit ? <div className="tablewrap"><table className="ing edit"><thead><tr><th>Qty</th><th>Unit</th><th>Ingredient</th><th></th></tr></thead><tbody>
       {draft.ingredients.map((i, n) => <tr key={n}>
         <td><input id={`q${n}`} type="number" step="any" value={i.qty ?? ''} onChange={(e) => setIng(n, { qty: e.target.value === '' ? null : Number(e.target.value), plus: null, qtyMax: null })} /></td>
@@ -413,11 +426,12 @@ function EventDetail({ ev, store, back, setMsg }) {
     return <li className="dish">
       <div className="dish-top">
         {ro ? <b className="dish-name">{d.name}</b> : <input id={'dn' + d.key} className="dish-name" aria-label="Label name" defaultValue={d.name} onBlur={(e) => e.target.value !== d.name && setDish(d.key, { name: e.target.value })} />}
-        <label className="batches"><span>Batches</span>{ro ? <b>{d.batches}</b> : <input id={'db' + d.key} type="number" min="0" step="0.5" defaultValue={d.batches} onBlur={(e) => setDish(d.key, { batches: Number(e.target.value) || 0 })} />}</label>
+        {r ? <QtyInput id={'db' + d.key} recipe={r} batches={d.batches} mode={d.qtyMode} readOnly={ro} onChange={(batches, qtyMode) => setDish(d.key, { batches, qtyMode })} />
+          : <label className="batches"><span>Batches</span>{ro ? <b>{d.batches}</b> : <input id={'db' + d.key} type="number" min="0" step="0.5" defaultValue={d.batches} onBlur={(e) => setDish(d.key, { batches: Number(e.target.value) || 0 })} />}</label>}
         {!ro && <button type="button" className="x" aria-label={'Remove ' + d.name} onClick={() => update({ dishes: dishes.filter((x) => x.key !== d.key) })}>×</button>}
       </div>
       <div className="dish-sub">
-        {r ? <span className="muted">{`${r.name}${r.batchLabel ? ' · batch = ' + r.batchLabel : ''}${r.servingsPerBatch ? ` · ≈${Math.round(r.servingsPerBatch * d.batches)} servings` : ''}`}</span>
+        {r ? <span className="muted">{r.name}{d.batches ? ' · ' + scaleSummary(r, d.batches) : r.batchLabel ? ' · batch = ' + r.batchLabel : ''}</span>
           : ro ? <span className="muted">Not linked to a recipe</span>
           : <label className="link-recipe"><span>Not linked to a recipe.</span><select id={'lr' + d.key} value="" onChange={(e) => e.target.value && setDish(d.key, { recipeId: e.target.value })}><option value="">Link a recipe…</option>{sortedRecipes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
         {r && !d.batches && <span className="pill amber">Set batches to add to groceries</span>}

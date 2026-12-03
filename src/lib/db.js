@@ -20,11 +20,13 @@ export const recipeFromRow = (r) => ({
   id: r.id, name: r.name, category: r.category, batchLabel: r.batch_label, servingsPerBatch: r.servings_per_batch == null ? null : Number(r.servings_per_batch),
   tags: r.tags || {}, ingredients: r.ingredients || [], notes: r.notes, text: r.source_text, source: r.source_file, reviewed: r.reviewed,
   ovenProgram: r.oven_program || '', ovenMinutes: r.oven_minutes ?? null,
+  pansPerBatch: r.pans_per_batch == null ? null : Number(r.pans_per_batch), panLabel: r.pan_label || 'pan', keyIngredient: r.key_ingredient ?? null,
 });
 const recipeToRow = (r) => ({
   id: r.id, name: r.name, category: r.category, batch_label: r.batchLabel || '', servings_per_batch: r.servingsPerBatch ?? null,
   tags: r.tags || {}, ingredients: r.ingredients || [], notes: r.notes || '', source_text: r.text || '', source_file: r.source || null, reviewed: !!r.reviewed,
   oven_program: r.ovenProgram || '', oven_minutes: r.ovenMinutes ? Math.round(Number(r.ovenMinutes)) : null,
+  pans_per_batch: Number(r.pansPerBatch) > 0 ? Number(r.pansPerBatch) : null, pan_label: (r.panLabel || 'pan').trim() || 'pan', key_ingredient: Number.isInteger(r.keyIngredient) ? r.keyIngredient : null,
 });
 export async function loadRecipes() {
   const { data, error } = await supabase.from('recipes').select('*').order('name');
@@ -92,7 +94,7 @@ export async function loadEvent(id) {
   return {
     id: e.id, name: e.name, date: e.event_date, guests: e.guests, notes: e.notes, extras: e.extras || [], checked: e.grocery_checked || {}, stores: e.grocery_stores || {},
     imported: e.imported, source: e.source_file, planText: e.plan_text,
-    dishes: e.event_dishes.sort(bySort).map((d) => ({ key: d.id, recipeId: d.recipe_id, name: d.name, table: d.buffet, batches: Number(d.batches), tags: d.tags || {}, labelCopies: d.label_copies })),
+    dishes: e.event_dishes.sort(bySort).map((d) => ({ key: d.id, recipeId: d.recipe_id, name: d.name, table: d.buffet, batches: Number(d.batches), qtyMode: d.qty_mode || 'batch', tags: d.tags || {}, labelCopies: d.label_copies })),
     prepDays: e.prep_days.sort(bySort).map((d) => ({ id: d.id, date: d.day_date, title: d.title, crew: d.crew,
       tasks: d.prep_tasks.sort(bySort).map((t) => ({ id: t.id, text: t.text, done: t.done, doneAt: t.done_at })) })),
     ovenDays: e.oven_schedules.sort(bySort).map((s) => ({ id: s.id, title: s.title, service: hhmm(s.service_time),
@@ -107,7 +109,7 @@ function toRows(ev) {
   const dishKeys = new Set((ev.dishes || []).map((d) => d.key));
   const rows = {
     events: [{ id: ev.id, name: ev.name || 'Untitled event', event_date: ev.date || null, guests: Number(ev.guests) || 0, notes: ev.notes || '', extras: ev.extras || [], grocery_checked: ev.checked || {}, grocery_stores: ev.stores || {} }],
-    event_dishes: (ev.dishes || []).map((d, i) => ({ id: d.key, event_id: ev.id, buffet: d.table, name: d.name, recipe_id: d.recipeId || null, batches: Number(d.batches) || 0, tags: d.tags || {}, label_copies: Number(d.labelCopies) || 0, sort: i })),
+    event_dishes: (ev.dishes || []).map((d, i) => ({ id: d.key, event_id: ev.id, buffet: d.table, name: d.name, recipe_id: d.recipeId || null, batches: Number(d.batches) || 0, qty_mode: d.qtyMode || 'batch', tags: d.tags || {}, label_copies: Number(d.labelCopies) || 0, sort: i })),
     prep_days: (ev.prepDays || []).map((d, i) => ({ id: d.id, event_id: ev.id, day_date: d.date || null, title: d.title || '', crew: d.crew || '', sort: i })),
     prep_tasks: (ev.prepDays || []).flatMap((d) => d.tasks.map((t, i) => ({ id: t.id, prep_day_id: d.id, event_id: ev.id, text: t.text, done: !!t.done, sort: i }))),
     oven_schedules: (ev.ovenDays || []).map((s, i) => ({ id: s.id, event_id: ev.id, title: s.title || '', service_time: s.service || null, sort: i })),
