@@ -28,7 +28,8 @@ VITE_SUPABASE_ANON_KEY=<publishable key from Supabase → Project Settings → A
    covers; the grocery list rounds up to whole packs from these.
 4. `supabase/003_oven_program.sql`, `004_scale_by_pan_kg.sql` — oven program per recipe; pans per batch and kg scaling.
 5. `supabase/005_drop_reference_notes.sql` — removes the old Quantities notes table (001 and the seed still create and fill it; this drops it).
-6. `supabase/make_seed.py` rebuilds the seed files from a prototype export, if ever needed.
+6. `supabase/006_allergy_swaps.sql` — the allergy-table swaps the recipe docs spell out (each ingredient's `special` field: leave out, swap for, or allergy table only).
+7. `supabase/make_seed.py` rebuilds the seed files from a prototype export, if ever needed.
 
 Roles (`profiles.role`):
 

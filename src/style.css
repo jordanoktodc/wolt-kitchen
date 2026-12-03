@@ -363,3 +363,21 @@ li.done .g-name, li.done .g-buy { text-decoration: line-through; color: var(--mu
 .dish-top { flex-wrap: wrap; }
 .dish-top .dish-name { flex: 1 1 160px; }
 .scale-sum { margin-top: -4px; }
+
+/* Allergy table version */
+.seg { display: inline-flex; border: 0.5px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--sunk); }
+.seg button { border: 0; background: transparent; padding: 6px 12px; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; min-height: 32px; }
+.seg button.on { background: var(--accent); color: #fff; font-weight: 600; }
+.ing tr.swapped td { background: var(--accent-soft); }
+.allergy-box { display: flex; flex-direction: column; gap: 4px; border-radius: 12px; padding: 12px 14px; margin: 12px 0; border: 0.5px solid var(--line); font-size: 14px; }
+.allergy-box.ok { background: var(--accent-soft); }
+.allergy-box.todo { background: var(--hl-soft); border-color: var(--hl-border); }
+.allergy-box ul { margin: 2px 0 0; padding-left: 18px; }
+.ing.edit tr.ing-main td { border-bottom: 0; padding-bottom: 2px; }
+.ing.edit tr.ing-special td { padding-top: 0; }
+.special-ed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 6px; }
+.special-ed select { width: auto; min-height: 32px; padding: 4px 8px; font-size: 13px; }
+.special-ed .swap-item { flex: 1 1 140px; min-width: 0; min-height: 32px; padding: 4px 8px; }
+.special-ed .swap-qty { width: 72px; min-height: 32px; padding: 4px 8px; }
+.dish-sub .pill { white-space: normal; }
+.picker li button .pill { margin-left: 8px; }

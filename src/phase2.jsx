@@ -1,5 +1,6 @@
 // Phase 2: prep days, oven schedule, safety log, printable day sheet.
 import { useState } from 'react';
+import { allergyCheck } from './units.js';
 
 export const LANES = [
   { k: 'ovenA', label: 'Oven A', hot: true },
@@ -308,7 +309,8 @@ export function daySheetHtml(ev, byId, tagLine) {
   const menu = ['regular', 'allergy'].map((t) => {
     const ds = (ev.dishes || []).filter((d) => d.table === t);
     if (!ds.length) return '';
-    return `<h3>${t === 'regular' ? 'Regular buffet' : 'Allergy table'}</h3><table><tr><th>Dish</th><th style="width:22%">Labels</th><th style="width:12%">Batches</th></tr>${ds.map((d) => `<tr><td>${esc(d.name)}</td><td>${esc(tagLine(d.tags))}</td><td>${d.batches || ''}</td></tr>`).join('')}</table>`;
+    const changes = (d) => { const c = allergyCheck(byId[d.recipeId]); return c.changes.length ? `<div class="prog">Allergy version: ${esc(c.changes.join('; '))}</div>` : ''; };
+    return `<h3>${t === 'regular' ? 'Regular buffet' : 'Allergy table'}</h3><table><tr><th>Dish</th><th style="width:22%">Labels</th><th style="width:12%">Batches</th></tr>${ds.map((d) => `<tr><td>${esc(d.name)}${t === 'allergy' && byId[d.recipeId] ? changes(d) : ''}</td><td>${esc(tagLine(d.tags))}</td><td>${d.batches || ''}</td></tr>`).join('')}</table>`;
   }).join('');
   const prep = [...(ev.prepDays || [])].sort((a, b) => (a.date || '').localeCompare(b.date || '')).map((d) => `<h3>${esc(dayName(d.date))}: ${esc(d.title)}${d.crew ? ` <span class="muted">(${esc(d.crew)})</span>` : ''}</h3><ul>${d.tasks.map((t) => `<li>${esc(t.text)}</li>`).join('')}</ul>`).join('');
   const ovens = (ev.ovenDays || []).map((o) => {

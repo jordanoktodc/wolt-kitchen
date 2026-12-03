@@ -88,7 +88,7 @@ const KW = {
   nutFree: /\b(almonds?|walnuts?|pecans?|cashews?|pistachios?|hazelnuts?|peanuts?|pine nuts?)\b/i,
 };
 const NEG = {
-  df: /dairy[- ]free|\bdf\b|coconut milk|cream of tartar|vegan/i,
+  df: /dairy[- ]free|\bdf\b|(coconut|oat|almond|soy|rice) milk|plant[- ]based|cream of tartar|vegan/i,
   gf: /gluten[- ]free|\bgf\b|rice flour|corn ?starch|cornmeal|tapioca/i,
   garlicFree: /omit for garlic|garlic[- ]free/i,
   nutFree: /nut[- ]free|nutmeg/i,
@@ -147,3 +147,37 @@ export const fromBatches = (batches, mode, recipe) => {
   return v;
 };
 export const tidy = (n) => (n == null ? '' : String(Math.round(n * 100) / 100));
+
+// ---------- Allergy table version ----------
+// The allergy table is always gluten free, dairy free and garlic free. Each ingredient can say
+// what happens to it there: `special` = { mode: 'omit' } (left out), { mode: 'swap', item, qty? }
+// (replaced; blank qty = same amount, same unit) or { mode: 'only' } (used on the allergy table only).
+export const ALLERGY_DIETS = [['gf', 'gluten'], ['df', 'dairy'], ['garlicFree', 'garlic']];
+
+export function versionIngredients(ingredients, allergy) {
+  const out = [];
+  for (const i of ingredients || []) {
+    const s = i.special;
+    if (!allergy) { if (s?.mode !== 'only') out.push(i); continue; }
+    if (s?.mode === 'omit') continue;
+    if (s?.mode === 'swap' && (s.item || '').trim()) {
+      const own = s.qty != null && s.qty !== '';
+      out.push({ ...i, item: s.item.trim(), qty: own ? Number(s.qty) : i.qty, qtyMax: own ? null : i.qtyMax, plus: own ? null : i.plus, swappedFrom: i.item });
+      continue;
+    }
+    out.push(i);
+  }
+  return out;
+}
+
+// Is the recipe's allergy-table version free of gluten, dairy and garlic?
+export function allergyCheck(recipe) {
+  const ings = versionIngredients(recipe?.ingredients, true);
+  const h = allergenHits(ings);
+  const left = ALLERGY_DIETS.filter(([k]) => h[k].length).map(([k, word]) => ({ k, word, items: h[k] }));
+  const changes = (recipe?.ingredients || []).filter((i) => ['omit', 'swap', 'only'].includes(i.special?.mode)).map((i) => {
+    const m = i.special.mode;
+    return m === 'omit' ? `${i.item}: left out` : m === 'only' ? `${i.item}: allergy table only` : `${i.item} → ${i.special.item}`;
+  });
+  return { ready: !left.length, left, nuts: h.nutFree, changes };
+}
