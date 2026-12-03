@@ -52,18 +52,12 @@ npx supabase secrets set ANTHROPIC_API_KEY=... --remote=nzkkilmmmqcofjndfzog   #
 npx supabase functions deploy import-doc --remote=nzkkilmmmqcofjndfzog
 ```
 
-## Edge function: send-email
+## Sharing recipes
 
-Emails a shared recipe with its PDF attached (recipe page → send icon). Any signed-in member can use
-it, up to 25 recipients; replies go to whoever sent it. Uses Resend.
-
-```
-npx supabase secrets set RESEND_API_KEY=... EMAIL_FROM="WOLT Kitchen <kitchen@oktodc.com>" --project-ref nzkkilmmmqcofjndfzog
-npx supabase functions deploy send-email --project-ref nzkkilmmmqcofjndfzog
-```
-
-EMAIL_FROM must be on a domain verified in that Resend account. The PDF and Share buttons work
-without this (PDFs are made in the browser with jsPDF; Share uses the phone's share sheet).
+Recipe page → PDF downloads a recipe sheet (made in the browser with jsPDF, loaded only when used);
+Share opens the phone's share sheet with the PDF (WhatsApp, Messages, Mail…), or offers WhatsApp /
+text message / copy text / download where a device can't share files. Both use the amount and
+version (regular or allergy table) on screen.
 
 ## Adding people
 

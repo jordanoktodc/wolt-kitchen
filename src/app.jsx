@@ -284,7 +284,7 @@ function RecipeDetail({ recipe, store, back, setMsg, isNew = false, onCreated })
     <header className="detail-head">
       {edit ? <label className="fact grow"><span>Recipe name</span><input id="r-name" value={draft.name} placeholder="e.g. Creamy Tuscan Chicken" autoFocus={isNew} onChange={(e) => set({ name: e.target.value })} /></label> : <h2>{r.name}</h2>}
       <div className="head-actions">
-        {!edit && !isNew && <RecipeShareBar recipe={r} amount={plan.amount} allergy={allergyView} profile={store.profile} setMsg={setMsg} />}
+        {!edit && !isNew && <RecipeShareBar recipe={r} amount={plan.amount} allergy={allergyView} setMsg={setMsg} />}
         {store.canEdit && !edit && <button type="button" className="btn" onClick={() => setEdit(true)}>Edit recipe</button>}
         {edit && <><button type="button" className="btn ghost" onClick={() => (isNew ? back() : setEdit(false))}>Cancel</button><button type="button" className="btn primary" onClick={commit}>Save recipe</button></>}
       </div>

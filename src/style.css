@@ -403,12 +403,3 @@ table.ing.staged td.tot, table.ing.staged th.tot { text-align: right; white-spac
 @keyframes spin { to { transform: rotate(360deg); } }
 .share-options { display: flex; flex-direction: column; gap: 8px; }
 .share-options .btn { justify-content: flex-start; text-decoration: none; }
-.pick-list { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.pick-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.pick-list label { display: flex; gap: 10px; align-items: center; padding: 6px 4px; cursor: pointer; flex: 1; min-width: 0; }
-.pick-list label span { display: flex; flex-direction: column; min-width: 0; }
-.pick-list small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-.pick-extra { padding: 6px 4px; font-size: 14px; overflow-wrap: anywhere; }
-.add-email { display: flex; gap: 8px; margin: 6px 0 12px; }
-.add-email input { flex: 1; min-width: 0; }
-.ok-line { color: var(--accent); font-weight: 600; }

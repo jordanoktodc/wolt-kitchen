@@ -164,26 +164,3 @@ export function downloadBlob(blob, filename) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
-
-export function blobToBase64(blob) {
-  return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(blob); });
-}
-
-// Escaped HTML body for the email; the PDF goes along as an attachment.
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-export function recipeEmailHtml(c, { senderName, message }) {
-  const rows = c.groups.map((g) => `<tr><td colspan="3" style="padding:10px 0 4px;font:700 12px Arial;color:#1f5fa8;text-transform:uppercase;letter-spacing:.04em">${esc(g.title)}</td></tr>`
-    + g.rows.map((r) => `<tr><td style="padding:4px 8px 4px 0;color:#606873;font:13px Arial;white-space:nowrap">${esc(r.each)}</td><td style="padding:4px 8px;font:13px Arial;color:#1a1d22">${esc(r.item)}</td><td style="padding:4px 0;font:700 13px Arial;color:#1a1d22;text-align:right;white-space:nowrap">${esc(r.total)}</td></tr>`).join('')).join('');
-  return `<div style="max-width:620px;margin:0 auto;font-family:Arial,sans-serif;color:#1a1d22">
-  <div style="border-bottom:3px solid #1f5fa8;padding-bottom:8px;margin-bottom:4px"><div style="font:700 11px Arial;color:#606873;letter-spacing:.06em">WOLT KITCHEN · RECIPE</div><div style="font:700 22px Arial;margin-top:4px">${esc(c.title)}</div></div>
-  <div style="height:2px;background:#f2b233;margin-bottom:12px"></div>
-  ${message ? `<p style="font:14px Arial;white-space:pre-wrap">${esc(message)}</p>` : ''}
-  ${c.tags.length ? `<p style="font:700 12px Arial;color:#1f5fa8">${esc(c.tags.join(' · '))}</p>` : ''}
-  <p style="background:#e8f0fa;border-radius:8px;padding:10px 12px;font:700 13px Arial">Planned for: ${esc(c.plan)}</p>
-  <table style="width:100%;border-collapse:collapse">${rows}</table>
-  ${c.changes.length ? `<p style="font:13px Arial"><b>Allergy table changes:</b> ${esc(c.changes.join('; '))}</p>` : ''}
-  ${c.oven ? `<p style="font:13px Arial"><b>Oven:</b> ${esc(c.oven)}</p>` : ''}
-  ${c.notes ? `<p style="font:13px Arial"><b>Notes:</b> ${esc(c.notes)}</p>` : ''}
-  <p style="font:13px Arial;color:#606873">The full recipe with the method is attached as a PDF.${senderName ? ` Sent by ${esc(senderName)}.` : ''}</p>
-</div>`;
-}
