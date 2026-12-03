@@ -381,3 +381,15 @@ li.done .g-name, li.done .g-buy { text-decoration: line-through; color: var(--mu
 .special-ed .swap-qty { width: 72px; min-height: 32px; padding: 4px 8px; }
 .dish-sub .pill { white-space: normal; }
 .picker li button .pill { margin-left: 8px; }
+
+/* Recipes by stage */
+.ratio-line { margin: 4px 0 0; }
+.fact small { font-size: 11px; }
+table.ing.staged thead th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 500; text-align: left; padding: 6px 10px; }
+table.ing.staged tr.stage-head th { background: var(--sunk); font-size: 12px; font-weight: 600; text-align: left; padding: 6px 10px; color: var(--fg, inherit); }
+table.ing.staged td.tot, table.ing.staged th.tot { text-align: right; white-space: nowrap; }
+.sub-eds { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding-bottom: 6px; }
+.stage-ed { display: flex; align-items: center; gap: 6px; }
+.stage-ed select { width: auto; min-height: 32px; padding: 4px 8px; font-size: 13px; max-width: 220px; }
+.sub-eds .special-ed { padding-bottom: 0; }
+.qty-in input.auto { color: var(--muted); font-style: italic; }

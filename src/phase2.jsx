@@ -302,7 +302,7 @@ export function SafetyLog({ draft, update, ro, organizer, me, onDownload }) {
 }
 
 /* ================= Downloads ================= */
-export function daySheetHtml(ev, byId, tagLine) {
+export function daySheetHtml(ev, byId, tagLine, amountText = () => '') {
   const css = `body{font-family:Helvetica,Arial,sans-serif;font-size:11pt;margin:0.5in;color:#111}h1{font-size:20pt;margin:0 0 4px}h2{font-size:14pt;margin:22px 0 6px;border-bottom:2px solid #111;padding-bottom:3px}
   h3{font-size:12pt;margin:14px 0 4px}table{border-collapse:collapse;width:100%;table-layout:fixed}td,th{border:1px solid #444;padding:5px 6px;vertical-align:top;text-align:left;font-size:10pt}th{background:#eee}
   ul{margin:4px 0;padding-left:0;list-style:none}.prog{font-size:9pt;margin-top:2px}li{margin:3px 0}li:before{content:"☐  "}.muted{color:#555}.page{break-before:page}td.t{width:12%;font-weight:bold}`;
@@ -310,7 +310,7 @@ export function daySheetHtml(ev, byId, tagLine) {
     const ds = (ev.dishes || []).filter((d) => d.table === t);
     if (!ds.length) return '';
     const changes = (d) => { const c = allergyCheck(byId[d.recipeId]); return c.changes.length ? `<div class="prog">Allergy version: ${esc(c.changes.join('; '))}</div>` : ''; };
-    return `<h3>${t === 'regular' ? 'Regular buffet' : 'Allergy table'}</h3><table><tr><th>Dish</th><th style="width:22%">Labels</th><th style="width:12%">Batches</th></tr>${ds.map((d) => `<tr><td>${esc(d.name)}${t === 'allergy' && byId[d.recipeId] ? changes(d) : ''}</td><td>${esc(tagLine(d.tags))}</td><td>${d.batches || ''}</td></tr>`).join('')}</table>`;
+    return `<h3>${t === 'regular' ? 'Regular buffet' : 'Allergy table'}</h3><table><tr><th>Dish</th><th style="width:18%">Labels</th><th style="width:34%">Amount</th></tr>${ds.map((d) => `<tr><td>${esc(d.name)}${t === 'allergy' && byId[d.recipeId] ? changes(d) : ''}</td><td>${esc(tagLine(d.tags))}</td><td>${esc(amountText(d))}</td></tr>`).join('')}</table>`;
   }).join('');
   const prep = [...(ev.prepDays || [])].sort((a, b) => (a.date || '').localeCompare(b.date || '')).map((d) => `<h3>${esc(dayName(d.date))}: ${esc(d.title)}${d.crew ? ` <span class="muted">(${esc(d.crew)})</span>` : ''}</h3><ul>${d.tasks.map((t) => `<li>${esc(t.text)}</li>`).join('')}</ul>`).join('');
   const ovens = (ev.ovenDays || []).map((o) => {

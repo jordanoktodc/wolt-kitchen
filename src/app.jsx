@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Routes, Route, useNavigate, useParams, useLocation, Navigate } from 'react-router-dom';
 import { PrepDays, OvenSchedule, SafetyLog, daySheetHtml, safetyText } from './phase2.jsx';
-import { fmtIng, baseQty, family, weighIng, itemKey, allergenHits, versionIngredients, allergyCheck, UNITS } from './units.js';
+import { fmtIng, baseQty, family, itemKey, allergenHits, versionIngredients, allergyCheck, UNITS } from './units.js';
+import { MEASURES, countLabel, normalizeRecipe, planLines, planSummary, missingSizes, stageLabel, unitWord, plural, tidy, share, dishAmount, peopleForAmount, qtyText } from './plan.js';
 import { Products, GroceryTab } from './products.jsx';
-import { QtyInput, scaleSummary } from './scale.jsx';
+import { AmountInput } from './plan.jsx';
 import { readInput, importRecipe, importEvent } from './lib/importDoc.js';
 import { supabase, AUTH_LINK_TYPE, loadRecipes, saveRecipe, deleteRecipe, loadEventList, loadEvent, syncEvent, createEvent, deleteEvent, markImported, download, loadProfiles, setRole, loadProducts, loadProductLinks } from './lib/db.js';
 
@@ -99,6 +100,35 @@ function AllergyStatus({ recipe, compact }) {
     {!!c.nuts.length && <span className="muted">Contains {c.nuts.join(', ')}: the allergy table label should say contains nuts.</span>}
   </div>;
 }
+function StageFact({ r, edit, set, k, label, hint, placeholder }) {
+  const u = r.measure === 'pcs' ? '' : unitWord(r);
+  if (k === 'perPerson') return <label className="fact"><span>{label}</span>
+    {edit ? <input id="r-pp" type="number" min="0" step="any" inputMode="decimal" value={r.perPerson ?? ''} placeholder="e.g. 0.2" onChange={(e) => set({ perPerson: e.target.value === '' ? null : Number(e.target.value) })} />
+      : <b>{r.perPerson ? `${tidy(r.perPerson, 3)}${u ? ' ' + u : ''}` : 'Not set'}</b>}
+    {hint && <small className="muted">{hint}</small>}
+  </label>;
+  const size = r[k + 'Size'], name = r[k + 'Label'];
+  return <label className="fact wide"><span>{label}</span>
+    {edit ? <div className="pair"><input id={'r-' + k} type="number" min="0" step="any" inputMode="decimal" aria-label={label + ' size'} value={size ?? ''} placeholder={u || 'qty'} onChange={(e) => set({ [k + 'Size']: e.target.value === '' ? null : Number(e.target.value) })} /><input id={'r-' + k + 'l'} aria-label={label + ' name'} value={name || ''} placeholder={placeholder} onChange={(e) => set({ [k + 'Label']: e.target.value })} /></div>
+      : <b>{size ? (/^[\d½¼¾⅓⅔]/.test(name || '') ? name : `${tidy(size)}${u ? ' ' + u : ''} per ${name || placeholder}`) : 'Not set'}</b>}
+  </label>;
+}
+function RatioLine({ r }) {
+  const parts = [];
+  if (r.cookSize && r.serveSize) parts.push(`${countLabel(r.serveSize / r.cookSize, stageLabel(r, 'cook'))} per ${stageLabel(r, 'serve')}`);
+  if (r.purchaseSize && r.serveSize) parts.push(`${countLabel(Math.round(r.serveSize / r.purchaseSize * 10) / 10, stageLabel(r, 'purchase'))} per ${stageLabel(r, 'serve')}`);
+  if (r.perPerson && r.serveSize) parts.push(`one ${stageLabel(r, 'serve')} feeds ${Math.round(r.serveSize / r.perPerson)}`);
+  return parts.length ? <p className="muted hint ratio-line">{parts.join(' · ')}</p> : null;
+}
+const stageHead = (r, st) => {
+  const u = r.measure === 'pcs' ? '' : ' ' + unitWord(r);
+  if (st === 'main') return 'Main ingredient';
+  if (st === 'amount') return r.measure === 'pcs' ? `Per ${r.mainLabel || 'piece'}` : `Per ${unitWord(r)}${r.mainLabel ? ' of ' + r.mainLabel : ''}`;
+  const size = r[st + 'Size'];
+  const lab = stageLabel(r, st);
+  return `Per ${lab}${!size ? ' (size not set)' : /^[\d½¼¾⅓⅔]/.test(lab) ? '' : ` (${tidy(size)}${u})`}`;
+};
+const stageOption = (r, st) => (st === 'main' ? 'Main ingredient (share)' : st === 'amount' ? (r.measure === 'pcs' ? 'Per piece' : `Per ${unitWord(r)}`) : `Per ${stageLabel(r, st)}`);
 function SpecialEditor({ ing, onChange }) {
   const s = ing.special || {};
   const mode = s.mode || 'same';
@@ -190,7 +220,7 @@ function ImportDialog({ kind, onClose, onDone }) {
 }
 
 const slugify = (s) => (s || 'recipe').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'recipe';
-const BLANK_RECIPE = { id: null, name: '', ovenProgram: '', ovenMinutes: null, category: 'Other', batchLabel: '', servingsPerBatch: null, tags: {}, ingredients: [{ qty: null, unit: null, item: '' }], notes: '', text: '', source: null, reviewed: false };
+const BLANK_RECIPE = { id: null, name: '', ovenProgram: '', ovenMinutes: null, category: 'Other', measure: 'kg', mainLabel: '', perPerson: null, purchaseSize: null, purchaseLabel: '', cookSize: null, cookLabel: '', serveSize: null, serveLabel: '', tags: {}, ingredients: [{ qty: 1, unit: null, item: '', stage: 'main' }], notes: '', text: '', source: null, reviewed: false };
 
 /* ---------- recipes ---------- */
 function RecipeList({ recipes, open, organizer, onNew, onImport }) {
@@ -218,7 +248,7 @@ function RecipeList({ recipes, open, organizer, onNew, onImport }) {
     {!list.length ? <Empty title="No recipes match">Try a different word, or clear the category filter.</Empty> :
       <ul className="rows">{list.map((r) => (
         <li key={r.id}><button type="button" className="row" onClick={() => open(r.id)}>
-          <span className="row-main"><span className="row-title">{r.name}</span><span className="row-sub">{r.batchLabel || 'Batch size not set'}</span></span>
+          <span className="row-main"><span className="row-title">{r.name}</span><span className="row-sub">{r.perPerson ? `${tidy(r.perPerson, 3)} ${unitWord(r)}/person` : 'Per person not set'}{r.mainLabel ? ' · ' + r.mainLabel : ''}</span></span>
           <span className="row-meta"><span className="cat">{r.category}</span>{organizer && !r.reviewed && <span className="pill amber">Check import</span>}</span>
         </button></li>
       ))}</ul>}
@@ -226,15 +256,18 @@ function RecipeList({ recipes, open, organizer, onNew, onImport }) {
 }
 
 function RecipeDetail({ recipe, store, back, setMsg, isNew = false, onCreated }) {
-  const [scale, setScale] = useState({ batches: 1, mode: 'batch' });
   const [allergyView, setAllergyView] = useState(false);
-  const mult = scale.batches;
+  const [plan, setPlan] = useState(() => {
+    const rr = normalizeRecipe(recipe);
+    if (Number(rr?.perPerson) > 0) return { amount: 100 * rr.perPerson, mode: 'people' };
+    return { amount: Number(rr?.serveSize) || Number(rr?.purchaseSize) || 1, mode: Number(rr?.serveSize) ? 'serve' : 'amount' };
+  });
   const [confirmDel, setConfirmDel] = useState(false);
   const [edit, setEdit] = useState(isNew);
-  const [draft, setDraft] = useState(recipe);
+  const [draft, setDraft] = useState(() => normalizeRecipe(recipe));
   const [showDoc, setShowDoc] = useState(false);
-  useEffect(() => { if (!edit) setDraft(recipe); }, [recipe, edit]);
-  const r = edit ? draft : recipe;
+  useEffect(() => { if (!edit) setDraft(normalizeRecipe(recipe)); }, [recipe, edit]);
+  const r = edit ? draft : normalizeRecipe(recipe);
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
   const setIng = (i, patch) => set({ ingredients: draft.ingredients.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
   const commit = async () => {
@@ -261,23 +294,16 @@ function RecipeDetail({ recipe, store, back, setMsg, isNew = false, onCreated })
       <label className="fact"><span>Category</span>
         {edit ? <select id="r-cat" value={draft.category} onChange={(e) => set({ category: e.target.value })}>{CATS.map((c) => <option key={c}>{c}</option>)}</select> : <b>{r.category}</b>}
       </label>
-      <label className="fact wide"><span>One batch is</span>
-        {edit ? <input id="r-batch" value={draft.batchLabel || ''} placeholder="e.g. 1 full steam pan" onChange={(e) => set({ batchLabel: e.target.value })} /> : <b>{r.batchLabel || 'Not set'}</b>}
+      <label className="fact"><span>Measured in</span>
+        {edit ? <select id="r-measure" value={draft.measure || 'kg'} onChange={(e) => set({ measure: e.target.value })}><option value="kg">kg</option><option value="L">litres</option><option value="pcs">pieces</option></select> : <b>{MEASURES[r.measure || 'kg'].word}</b>}
       </label>
-      <label className="fact"><span>Servings per batch</span>
-        {edit ? <input id="r-serv" type="number" min="0" inputMode="numeric" value={draft.servingsPerBatch ?? ''} onChange={(e) => set({ servingsPerBatch: e.target.value === '' ? null : Number(e.target.value) })} /> : <b>{r.servingsPerBatch || 'Not set'}</b>}
+      <label className="fact wide"><span>Main ingredient (raw, as bought)</span>
+        {edit ? <input id="r-main" value={draft.mainLabel || ''} placeholder="e.g. boneless chicken thighs" onChange={(e) => set({ mainLabel: e.target.value })} /> : <b>{r.mainLabel || 'Not set'}</b>}
       </label>
-      <label className="fact"><span>Pans per batch</span>
-        {edit ? <div className="pair"><input id="r-pans" type="number" min="0" step="any" inputMode="decimal" value={draft.pansPerBatch ?? ''} placeholder="e.g. 1" onChange={(e) => set({ pansPerBatch: e.target.value === '' ? null : Number(e.target.value) })} /><input id="r-panl" aria-label="Pan type" value={draft.panLabel || ''} placeholder="steam pan" onChange={(e) => set({ panLabel: e.target.value })} /></div>
-          : <b>{r.pansPerBatch ? `${r.pansPerBatch} ${r.panLabel || 'pan'}` : 'Not set'}</b>}
-      </label>
-      <label className="fact wide"><span>Weighed by (for kg)</span>
-        {edit ? <select id="r-key" value={weighIng(draft)?.index ?? ''} onChange={(e) => set({ keyIngredient: e.target.value === '' ? null : Number(e.target.value) })}>
-            {!weighIng(draft) && <option value="">No ingredient measured by weight</option>}
-            {(draft.ingredients || []).map((i, n) => (baseQty(i) != null && family(i.unit) === 'wt') ? <option key={n} value={n}>{i.item} ({Math.round(baseQty(i) / 10) / 100} kg per batch)</option> : null)}
-          </select>
-          : <b>{weighIng(r) ? `${weighIng(r).ing.item} · ${Math.round(weighIng(r).kg * 100) / 100} kg per batch` : 'No ingredient by weight'}</b>}
-      </label>
+      <StageFact r={r} edit={edit} set={set} k="perPerson" label={`${unitWord(r) || (r.mainLabel || 'pieces')} per person`} hint="as the only dish of its kind" />
+      <StageFact r={r} edit={edit} set={set} k="purchase" label="Purchase unit" placeholder="2 kg pack" />
+      <StageFact r={r} edit={edit} set={set} k="cook" label="Cook pan" placeholder="sheet pan" />
+      <StageFact r={r} edit={edit} set={set} k="serve" label="Serve pan" placeholder="hotel tray" />
       <label className="fact wide"><span>Oven program</span>
         {edit ? <input id="r-prog" value={draft.ovenProgram || ''} placeholder="e.g. Poultry › Roast, probe 170°F" onChange={(e) => set({ ovenProgram: e.target.value })} /> : <b>{r.ovenProgram || 'Not set'}</b>}
       </label>
@@ -285,6 +311,7 @@ function RecipeDetail({ recipe, store, back, setMsg, isNew = false, onCreated })
         {edit ? <input id="r-min" type="number" min="1" inputMode="numeric" value={draft.ovenMinutes ?? ''} placeholder="e.g. 45" onChange={(e) => set({ ovenMinutes: e.target.value === '' ? null : Number(e.target.value) })} /> : <b>{r.ovenMinutes ? `${r.ovenMinutes} min` : 'Not set'}</b>}
       </label>
     </div>
+    {!edit && <RatioLine r={r} />}
     <div className="fact-tags"><span className="label">Usually labelled</span>
       <TagChips tags={r.tags} readOnly={!edit} onChange={(tags) => set({ tags })} />
       {!edit && !tagLine(r.tags) && <span className="muted">No allergen tags yet</span>}
@@ -297,22 +324,40 @@ function RecipeDetail({ recipe, store, back, setMsg, isNew = false, onCreated })
         <button type="button" className={allergyView ? '' : 'on'} aria-pressed={!allergyView} onClick={() => setAllergyView(false)}>Regular</button>
         <button type="button" className={allergyView ? 'on' : ''} aria-pressed={allergyView} onClick={() => setAllergyView(true)}>Allergy table</button>
       </div>}
-      {!edit && <div className="scaler"><span>Make</span>
-        <QtyInput id="r-mult" recipe={r} batches={scale.batches} mode={scale.mode} onChange={(batches, mode) => setScale({ batches, mode })} />
+      {!edit && <div className="scaler"><span>Plan for</span>
+        <AmountInput id="r-plan" recipe={r} amount={plan.amount} mode={plan.mode} onChange={(amount, mode) => setPlan({ amount, mode })} />
       </div>}
     </div>
-    {!edit && <p className="muted hint scale-sum">{scaleSummary(r, scale.batches)}</p>}
+    {!edit && <p className="muted hint scale-sum">{planSummary(r, plan.amount)}{r.perPerson ? ` · feeds ${Math.round(peopleForAmount(r, plan.amount))} as the only ${(r.category || 'dish').toLowerCase()}` : ''}</p>}
+    {!!missingSizes(r).length && <p className="notice">Some ingredients are listed {missingSizes(r).map((k) => 'per ' + stageLabel(r, k)).join(' and ')}, but that size isn’t set yet, so they aren’t counted.</p>}
     {edit ? <div className="tablewrap"><table className="ing edit"><thead><tr><th>Qty</th><th>Unit</th><th>Ingredient</th><th></th></tr></thead><tbody>
       {draft.ingredients.map((i, n) => <React.Fragment key={n}><tr className="ing-main">
         <td><input id={`q${n}`} type="number" step="any" value={i.qty ?? ''} onChange={(e) => setIng(n, { qty: e.target.value === '' ? null : Number(e.target.value), plus: null, qtyMax: null })} /></td>
         <td><select id={`u${n}`} value={i.unit || ''} onChange={(e) => setIng(n, { unit: e.target.value || null, plus: null })}>{UNITS.map((u) => <option key={u} value={u}>{u || '—'}</option>)}</select></td>
         <td><input id={`i${n}`} value={i.item} onChange={(e) => setIng(n, { item: e.target.value })} /></td>
         <td><button type="button" className="x" aria-label="Remove ingredient" onClick={() => set({ ingredients: draft.ingredients.filter((_, j) => j !== n) })}>×</button></td>
-      </tr><tr className="ing-special"><td colSpan="4"><SpecialEditor ing={i} onChange={(patch) => setIng(n, patch)} /></td></tr></React.Fragment>)}
-    </tbody></table><button type="button" className="btn ghost small" onClick={() => set({ ingredients: [...draft.ingredients, { qty: null, unit: null, item: '' }] })}>+ Add ingredient</button></div>
-      : <div className="tablewrap"><table className="ing"><tbody>{versionIngredients(r.ingredients, allergyView).map((i, n) => (
-        <tr key={n} className={i.swappedFrom || (allergyView && i.special?.mode === 'only') ? 'swapped' : ''}><td className="qty">{fmtIng(i, mult) || <span className="muted">as needed</span>}</td><td>{i.item}{i.swappedFrom && <span className="muted"> · instead of {i.swappedFrom}</span>}</td></tr>
-      ))}</tbody></table></div>}
+      </tr><tr className="ing-special"><td colSpan="4"><div className="sub-eds">
+        <label className="stage-ed"><span className="label">{i.stage === 'main' ? 'Share' : 'Stage'}</span><select id={`st${n}`} value={i.stage || 'amount'} onChange={(e) => setIng(n, { stage: e.target.value, ...(e.target.value === 'main' ? { unit: null, qty: i.qty || 1 } : {}) })}>{['main', 'purchase', 'cook', 'serve', 'amount'].map((st) => <option key={st} value={st}>{stageOption(draft, st)}</option>)}</select></label>
+        <SpecialEditor ing={i} onChange={(patch) => setIng(n, patch)} />
+      </div></td></tr></React.Fragment>)}
+    </tbody></table><p className="muted hint">Each amount is for one unit of its stage: per pack, per cook pan, per serve pan, or per {unitWord(draft) || 'piece'} of the main ingredient. For the main ingredient, the amount is its share when there is more than one (e.g. beef 2, pork 1).</p>
+    <button type="button" className="btn ghost small" onClick={() => set({ ingredients: [...draft.ingredients, { qty: null, unit: null, item: '', stage: 'amount' }] })}>+ Add ingredient</button></div>
+      : <div className="tablewrap"><table className="ing staged"><thead><tr><th className="qty">Each</th><th>Ingredient</th><th className="qty tot">This plan</th></tr></thead><tbody>
+        {['main', 'purchase', 'cook', 'serve', 'amount'].map((st) => {
+          const ls = planLines(r, plan.amount, allergyView).filter((l) => l.stage === st);
+          if (!ls.length) return null;
+          return <React.Fragment key={st}><tr className="stage-head"><th colSpan="3">{stageHead(r, st)}</th></tr>
+            {ls.map((l, n) => {
+              const i = l.ing;
+              const each = st === 'main' ? (ls.length > 1 ? `${Math.round(l.share * 100)}%` : '') : fmtIng(i, 1);
+              const tot = st === 'main' ? <>{qtyText(r, l.need)}{l.buy - l.need > 0.005 ? <span className="muted"> · buy {qtyText(r, l.buy)}</span> : ''}</> : l.mult == null ? <span className="muted">set size</span> : fmtIng(i, l.mult);
+              return <tr key={n} className={i.swappedFrom || (allergyView && i.special?.mode === 'only') ? 'swapped' : ''}>
+                <td className="qty">{each || <span className="muted">{st === 'main' ? '' : 'as needed'}</span>}</td>
+                <td>{i.item}{i.swappedFrom && <span className="muted"> · instead of {i.swappedFrom}</span>}</td>
+                <td className="qty tot">{tot || <span className="muted">as needed</span>}</td></tr>;
+            })}</React.Fragment>;
+        })}
+      </tbody></table></div>}
     {(edit ? draft : r) && <AllergyStatus recipe={edit ? draft : r} />}
 
     {edit && <label className="fact wide notes"><span>Kitchen notes</span><textarea id="r-notes" rows="3" value={draft.notes || ''} onChange={(e) => set({ notes: e.target.value })} placeholder="Oven pathway, pan counts, what worked last time" /></label>}
@@ -350,12 +395,29 @@ function EventList({ events, open, create, canEdit, onImport }) {
   </section>;
 }
 
+// How much each dish plans for (main ingredient, raw), and how many dishes of its kind share the regular buffet.
+function dishAmounts(ev, byId) {
+  const kinds = {};
+  for (const d of ev.dishes || []) { const r = byId[d.recipeId]; if (r && d.table === 'regular') kinds[r.category] = (kinds[r.category] || 0) + 1; }
+  return Object.fromEntries((ev.dishes || []).map((d) => {
+    const r = byId[d.recipeId];
+    const n = r ? kinds[r.category] || 1 : 1;
+    return [d.key, { amount: dishAmount(d, r, ev.guests, n), n }];
+  }));
+}
+const isAuto = (d, r) => d.qtyMode === 'auto' || (d.amount == null && !(Number(d.batches) > 0 && r?.legacyBase && d.qtyMode));
+
 function aggregate(ev, byId) {
   const map = new Map();
+  const amounts = dishAmounts(ev, byId);
   for (const d of ev.dishes || []) {
     const r = byId[d.recipeId];
-    if (!r || !d.batches) continue;
-    for (const ing of versionIngredients(r.ingredients, d.table === 'allergy')) {
+    const A = amounts[d.key]?.amount;
+    if (!r || !A) continue;
+    for (const l of planLines(r, A, d.table === 'allergy')) {
+      const ing = l.stage === 'main' ? l.line : l.ing;
+      const mult = l.stage === 'main' ? 1 : l.mult;
+      if (mult == null) continue;
       const key0 = itemKey(ing.item);
       if (!key0) continue;
       const b = baseQty(ing);
@@ -363,7 +425,7 @@ function aggregate(ev, byId) {
       const key = key0 + '|' + fam;
       if (!map.has(key)) map.set(key, { key, name: key0, fam, pref: ing.unit, total: 0, from: new Set(), loose: b == null });
       const row = map.get(key);
-      if (b != null) row.total += b * d.batches;
+      if (b != null) row.total += b * mult;
       row.from.add(r.name);
     }
   }
@@ -449,30 +511,36 @@ function EventDetail({ ev, store, back, setMsg }) {
   const addDish = (r, table) => {
     const tags = { ...(r.tags || {}) };
     if (table === 'allergy') { tags.gf = true; tags.df = true; tags.garlicFree = true; }
-    const suggested = r.servingsPerBatch && draft.guests ? Math.ceil((table === 'allergy' ? Math.max(10, draft.guests * 0.05) : draft.guests) / r.servingsPerBatch) : 1;
-    update({ dishes: [...dishes, { key: uid(), recipeId: r.id, name: r.name, table, batches: suggested, tags, labelCopies: table === 'regular' ? 6 : 1 }] });
+    update({ dishes: [...dishes, { key: uid(), recipeId: r.id, name: r.name, table, batches: 0, amount: null, qtyMode: 'auto', tags, labelCopies: table === 'regular' ? 6 : 1 }] });
     setAdding(null);
   };
-  const groceries = useMemo(() => aggregate(draft, byId), [draft.dishes, byId]);
+  const groceries = useMemo(() => aggregate(draft, byId), [draft, byId]);
+  const amounts = useMemo(() => dishAmounts(draft, byId), [draft, byId]);
+  const amountText = (d) => { const r = byId[d.recipeId]; const a = amounts[d.key]?.amount; return r && a ? planSummary(r, a) : ''; };
   const extras = draft.extras || [];
   const doDownload = (filename, data) => download(filename, data);
 
   const DishRow = ({ d }) => {
     const r = byId[d.recipeId];
     const warn = r ? warningsFor(d.tags, versionIngredients(r.ingredients, d.table === 'allergy')) : [];
+    const info = amounts[d.key] || { amount: 0, n: 1 };
+    const A = info.amount;
+    const auto = r ? isAuto(d, r) : false;
+    const sh = d.table === 'regular' ? share(info.n) : 1;
+    const why = !r ? '' : auto ? (d.table === 'allergy' ? ' · one serve pan for the allergy table' : info.n > 1 ? ` · from guests, one of ${info.n} ${r.category.toLowerCase()} dishes (${Math.round(sh * 100)}% portions)` : ' · from guests') : '';
     return <li className="dish">
       <div className="dish-top">
         {ro ? <b className="dish-name">{d.name}</b> : <input id={'dn' + d.key} className="dish-name" aria-label="Label name" defaultValue={d.name} onBlur={(e) => e.target.value !== d.name && setDish(d.key, { name: e.target.value })} />}
-        {r ? <QtyInput id={'db' + d.key} recipe={r} batches={d.batches} mode={d.qtyMode} readOnly={ro} onChange={(batches, qtyMode) => setDish(d.key, { batches, qtyMode })} />
-          : <label className="batches"><span>Batches</span>{ro ? <b>{d.batches}</b> : <input id={'db' + d.key} type="number" min="0" step="0.5" defaultValue={d.batches} onBlur={(e) => setDish(d.key, { batches: Number(e.target.value) || 0 })} />}</label>}
+        {r && <AmountInput id={'db' + d.key} recipe={r} amount={A} auto mode={auto ? 'auto' : d.qtyMode} sameShare={sh} readOnly={ro}
+          onChange={(amount, mode) => setDish(d.key, mode === 'auto' ? { qtyMode: 'auto' } : { amount, qtyMode: mode })} />}
         {!ro && <button type="button" className="x" aria-label={'Remove ' + d.name} onClick={() => update({ dishes: dishes.filter((x) => x.key !== d.key) })}>×</button>}
       </div>
       <div className="dish-sub">
-        {r ? <span className="muted">{r.name}{d.batches ? ' · ' + scaleSummary(r, d.batches) : r.batchLabel ? ' · batch = ' + r.batchLabel : ''}</span>
+        {r ? <span className="muted">{r.name}{A ? ' · ' + planSummary(r, A) : ''}{A && r.perPerson && d.table === 'regular' ? ` · feeds ${Math.round(peopleForAmount(r, A, sh))}` : ''}{why}</span>
           : ro ? <span className="muted">Not linked to a recipe</span>
           : <label className="link-recipe"><span>Not linked to a recipe.</span><select id={'lr' + d.key} value="" onChange={(e) => e.target.value && setDish(d.key, { recipeId: e.target.value })}><option value="">Link a recipe…</option>{sortedRecipes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
         {r && d.table === 'allergy' && <AllergyStatus recipe={r} compact />}
-        {r && !d.batches && <span className="pill amber">Set batches to add to groceries</span>}
+        {r && !A && <span className="pill amber">{auto && !r.perPerson ? 'Per person not set on the recipe: enter an amount' : 'Set guests or an amount to add to groceries'}</span>}
       </div>
       <div className="dish-tags"><TagChips tags={d.tags} readOnly={ro} onChange={(tags) => setDish(d.key, { tags })} />
         <label className="copies"><span>Labels</span>{ro ? <b>{d.labelCopies}</b> : <input id={'dl' + d.key} type="number" min="0" defaultValue={d.labelCopies} onBlur={(e) => setDish(d.key, { labelCopies: Number(e.target.value) || 0 })} />}</label>
@@ -502,9 +570,9 @@ function EventDetail({ ev, store, back, setMsg }) {
       {[['menu', 'Menu'], ['groceries', `Groceries (${groceries.length + extras.length})`], ['prep', 'Prep days'], ['ovens', 'Oven schedule'], ['labels', 'Buffet labels'], ['safety', 'Safety log'], ...(draft.planText ? [['plan', 'Original plan']] : [])].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
     </div>
 
-    {!ro && draft.imported && tab === 'menu' && <p className="notice">Imported from <b>{draft.source}</b>. Dishes were matched to recipes automatically and start at 0 batches, so the grocery list fills in as you set batch counts. Prep days and the oven schedule were read from the doc too; the full original is on the Original plan tab.</p>}
-    {tab === 'prep' && <PrepDays draft={draft} update={update} ro={ro} canTick byId={byId} onDownload={() => doDownload(`${draft.name} day sheet.html`, daySheetHtml(draft, byId, tagLine))} />}
-    {tab === 'ovens' && <OvenSchedule draft={draft} update={update} ro={ro} byId={byId} onDownload={() => doDownload(`${draft.name} day sheet.html`, daySheetHtml(draft, byId, tagLine))} />}
+    {!ro && draft.imported && tab === 'menu' && <p className="notice">Imported from <b>{draft.source}</b>. Dishes were matched to recipes automatically and their amounts come from the guest count until you change them. Prep days and the oven schedule were read from the doc too; the full original is on the Original plan tab.</p>}
+    {tab === 'prep' && <PrepDays draft={draft} update={update} ro={ro} canTick byId={byId} onDownload={() => doDownload(`${draft.name} day sheet.html`, daySheetHtml(draft, byId, tagLine, amountText))} />}
+    {tab === 'ovens' && <OvenSchedule draft={draft} update={update} ro={ro} byId={byId} onDownload={() => doDownload(`${draft.name} day sheet.html`, daySheetHtml(draft, byId, tagLine, amountText))} />}
     {tab === 'safety' && <SafetyLog draft={draft} update={update} ro={false} organizer={store.organizer} me={store.profile?.id} onDownload={() => doDownload(`${draft.name} safety log.txt`, safetyText(draft))} />}
     {tab === 'plan' && <div className="doc"><p className="muted hint">From {draft.source}</p><pre className="doctext">{draft.planText}</pre></div>}
     {tab === 'menu' && <>

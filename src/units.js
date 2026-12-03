@@ -120,9 +120,8 @@ export function packsFor(row, product) {
   return { packs: null, reason: `recipes use ${fam(row.fam)}; add what one pack equals in that unit` };
 }
 
-/* ---- scaling a recipe by batches, pans or kilograms ---- */
-// The ingredient a recipe is weighed by: the one the organizer picked, otherwise the first
-// ingredient measured by weight (usually the meat or potatoes). kg = its weight in one batch.
+// The ingredient an old 'per batch' recipe is weighed by: the one the organizer picked, otherwise the
+// first ingredient measured by weight (usually the meat or potatoes). kg = its weight in one batch.
 export function weighIng(recipe) {
   const ings = recipe?.ingredients || [];
   const ok = (i) => i && baseQty(i) != null && family(i.unit) === 'wt';
@@ -130,24 +129,6 @@ export function weighIng(recipe) {
   if (index < 0) return null;
   return { index, ing: ings[index], kg: baseQty(ings[index]) / 1000 };
 }
-export function scaleBases(recipe) {
-  const w = weighIng(recipe);
-  return { pans: Number(recipe?.pansPerBatch) > 0 ? Number(recipe.pansPerBatch) : null, kg: w ? w.kg : null, weigh: w, servings: Number(recipe?.servingsPerBatch) > 0 ? Number(recipe.servingsPerBatch) : null };
-}
-export const toBatches = (value, mode, recipe) => {
-  const b = scaleBases(recipe); const v = Number(value) || 0;
-  if (mode === 'pan') return b.pans ? v / b.pans : v;
-  if (mode === 'kg') return b.kg ? v / b.kg : v;
-  return v;
-};
-export const fromBatches = (batches, mode, recipe) => {
-  const b = scaleBases(recipe); const v = Number(batches) || 0;
-  if (mode === 'pan') return b.pans ? v * b.pans : null;
-  if (mode === 'kg') return b.kg ? v * b.kg : null;
-  return v;
-};
-export const tidy = (n) => (n == null ? '' : String(Math.round(n * 100) / 100));
-
 // ---------- Allergy table version ----------
 // The allergy table is always gluten free, dairy free and garlic free. Each ingredient can say
 // what happens to it there: `special` = { mode: 'omit' } (left out), { mode: 'swap', item, qty? }

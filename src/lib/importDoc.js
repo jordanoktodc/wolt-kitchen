@@ -70,7 +70,7 @@ export async function importEvent(input, recipeIds) {
   const dishes = (e.dishes || []).filter((d) => d.name).map((d) => ({
     key: newId(), name: String(d.name).trim(), table: d.table === 'allergy' ? 'allergy' : 'regular',
     recipeId: ids.has(d.recipeId) ? d.recipeId : null, tags: tagsOf(d.tags),
-    labelCopies: num(d.labelCopies) ?? (d.table === 'allergy' ? 1 : 6), batches: num(d.batches) ?? 0,
+    labelCopies: num(d.labelCopies) ?? (d.table === 'allergy' ? 1 : 6), batches: 0, amount: null, qtyMode: 'auto',
   }));
   return {
     id: newId(),
