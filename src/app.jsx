@@ -5,6 +5,7 @@ import { fmtIng, baseQty, family, itemKey, allergenHits, versionIngredients, all
 import { MEASURES, countLabel, normalizeRecipe, planLines, planSummary, missingSizes, stageLabel, unitWord, plural, tidy, share, dishAmount, peopleForAmount, qtyText } from './plan.js';
 import { Products, GroceryTab } from './products.jsx';
 import { AmountInput } from './plan.jsx';
+import { RecipeShareBar } from './share.jsx';
 import { readInput, importRecipe, importEvent } from './lib/importDoc.js';
 import { supabase, AUTH_LINK_TYPE, loadRecipes, saveRecipe, deleteRecipe, loadEventList, loadEvent, syncEvent, createEvent, deleteEvent, markImported, download, loadProfiles, setRole, loadProducts, loadProductLinks } from './lib/db.js';
 
@@ -283,6 +284,7 @@ function RecipeDetail({ recipe, store, back, setMsg, isNew = false, onCreated })
     <header className="detail-head">
       {edit ? <label className="fact grow"><span>Recipe name</span><input id="r-name" value={draft.name} placeholder="e.g. Creamy Tuscan Chicken" autoFocus={isNew} onChange={(e) => set({ name: e.target.value })} /></label> : <h2>{r.name}</h2>}
       <div className="head-actions">
+        {!edit && !isNew && <RecipeShareBar recipe={r} amount={plan.amount} allergy={allergyView} profile={store.profile} setMsg={setMsg} />}
         {store.canEdit && !edit && <button type="button" className="btn" onClick={() => setEdit(true)}>Edit recipe</button>}
         {edit && <><button type="button" className="btn ghost" onClick={() => (isNew ? back() : setEdit(false))}>Cancel</button><button type="button" className="btn primary" onClick={commit}>Save recipe</button></>}
       </div>
